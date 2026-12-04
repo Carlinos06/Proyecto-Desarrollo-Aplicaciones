@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 class PerfilViewModel(application: Application) : AndroidViewModel(application) {
 
     private val preferences = UserPreferences(application)
-    private val repository = AuthRepository(preferences)
+    private val repository = AuthRepository(preferences, application)
 
     private val _usuario = MutableStateFlow<Usuario?>(null)
     val usuario: StateFlow<Usuario?> = _usuario.asStateFlow()

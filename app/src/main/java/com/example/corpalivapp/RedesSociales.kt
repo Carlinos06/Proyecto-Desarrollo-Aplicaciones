@@ -40,6 +40,7 @@ object EnlacesCorpaliv {
     const val LINKEDIN = "https://www.linkedin.com/company/corpaliv-chile/"
     const val WHATSAPP = "https://wa.me/56982205900"
     const val DONACIONES = "https://corpaliv.donando.cl/"
+    const val UBICACION_MAPS = "https://www.google.com/maps/search/?api=1&query=Lo+Encalada+207,+%C3%91u%C3%B1oa,+Santiago"
     const val CORREO_CONTACTO = "mailto:comunicaciones@corpaliv.cl"
     const val CORREO_ADMINISTRACION = "mailto:administracionyfinanzas@corpaliv.cl"
 }

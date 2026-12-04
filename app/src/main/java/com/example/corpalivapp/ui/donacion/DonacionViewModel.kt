@@ -1,9 +1,11 @@
 package com.example.corpalivapp.ui.donacion
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.corpalivapp.data.remote.dto.DonacionRequest
+import com.example.corpalivapp.data.repository.DonacionRepository
 import com.example.corpalivapp.domain.Validaciones
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,15 +40,13 @@ data class DonacionUiState(
     val montoError: String? = null,
     val enviando: Boolean = false,
     val mostrarConfirmacion: Boolean = false,
-    val mensajeConfirmacion: String = ""
+    val mensajeConfirmacion: String = "",
+    val errorGeneral: String? = null
 )
 
-/**
- * Estado y validaciones del formulario de donación.
- * En esta versión el envío es local: registra la intención y muestra una confirmación.
- */
-class DonacionViewModel : ViewModel() {
+class DonacionViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val repo = DonacionRepository(application)
     private val _estado = MutableStateFlow(DonacionUiState())
     val estado: StateFlow<DonacionUiState> = _estado.asStateFlow()
 
@@ -151,8 +151,13 @@ class DonacionViewModel : ViewModel() {
         }
 
         viewModelScope.launch {
-            _estado.update { it.copy(enviando = true) }
-            delay(700)
+            _estado.update { it.copy(enviando = true, errorGeneral = null) }
+
+            val monto = when (actual.monto) {
+                MontoDonacion.DIEZ_MIL -> 10_000L
+                MontoDonacion.TREINTA_MIL -> 30_000L
+                MontoDonacion.OTRO -> actual.montoPersonalizado.toLongOrNull() ?: 0L
+            }
 
             val montoTexto = if (actual.monto == MontoDonacion.OTRO) {
                 "$" + formatearMonto(actual.montoPersonalizado)
@@ -160,13 +165,32 @@ class DonacionViewModel : ViewModel() {
                 "$" + actual.monto.etiqueta
             }
 
-            val mensaje = "Registramos tu intención de donación por $montoTexto " +
-                "con ${actual.medioPago.etiqueta}. Te contactaremos en ${actual.email.trim()}."
-
-            _estado.value = DonacionUiState(
-                mostrarConfirmacion = true,
-                mensajeConfirmacion = mensaje
+            val resultado = repo.crear(
+                DonacionRequest(
+                    nombreDonante = actual.nombre.trim(),
+                    email = actual.email.trim(),
+                    rut = actual.rut.trim(),
+                    monto = monto,
+                    medioPago = actual.medioPago.name,
+                    mensaje = "Donación desde la app Corpaliv",
+                    aceptaTerminos = true
+                )
             )
+
+            resultado.onSuccess { respuesta ->
+                _estado.value = DonacionUiState(
+                    mostrarConfirmacion = true,
+                    mensajeConfirmacion =
+                        "Donación guardada en el backend (ID ${respuesta.id}) por $montoTexto."
+                )
+            }.onFailure { error ->
+                _estado.update {
+                    it.copy(
+                        enviando = false,
+                        errorGeneral = error.message ?: "No se pudo registrar la donación."
+                    )
+                }
+            }
         }
     }
 

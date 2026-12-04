@@ -55,7 +55,7 @@ sealed interface SesionEstado {
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     private val preferences = UserPreferences(application)
-    private val repository = AuthRepository(preferences)
+    private val repository = AuthRepository(preferences, application)
 
     private val _sesion = MutableStateFlow<SesionEstado>(SesionEstado.Cargando)
     val sesion: StateFlow<SesionEstado> = _sesion.asStateFlow()

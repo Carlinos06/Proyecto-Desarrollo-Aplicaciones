@@ -220,6 +220,13 @@ fun DonacionScreen(
                     cargando = estado.enviando,
                     onClick = viewModel::enviarDonacion
                 )
+                estado.errorGeneral?.let { mensaje ->
+                    Text(
+                        text = "Hubo un error en la donaci{n",
+                        fontSize = 12.sp,
+                        color = Color(0xFFB00020)
+                    )
+                }
 
                 Text(
                     text = "Formulario de demostración: la app registra tu intención de donación, " +

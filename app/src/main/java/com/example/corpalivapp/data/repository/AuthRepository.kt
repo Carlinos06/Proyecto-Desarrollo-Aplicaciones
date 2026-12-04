@@ -1,23 +1,23 @@
 package com.example.corpalivapp.data.repository
 
+import android.content.Context
 import com.example.corpalivapp.data.local.UserPreferences
-import com.example.corpalivapp.data.model.Cuenta
 import com.example.corpalivapp.data.model.Usuario
-import com.example.corpalivapp.data.security.PasswordHasher
-import kotlinx.coroutines.Dispatchers
+import com.example.corpalivapp.data.remote.RetrofitClient
+import com.example.corpalivapp.data.remote.TokenStore
+import com.example.corpalivapp.data.remote.dto.LoginRequest
+import com.example.corpalivapp.data.remote.dto.RegisterRequest
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.withContext
 
-/**
- * Repositorio de autenticación.
- * Concentra el registro, el inicio de sesión y la sesión activa.
- */
-class AuthRepository(private val preferences: UserPreferences) {
+class AuthRepository(
+    private val preferences: UserPreferences,
+    private val context: Context
+) {
+    private val api = RetrofitClient.api(context)
+    private val tokenStore = TokenStore(context)
 
     fun sesionEmail(): Flow<String?> = preferences.sesionEmail
-
     fun portadaPath(): Flow<String?> = preferences.portadaPath
-
     fun avatarPath(): Flow<String?> = preferences.avatarPath
 
     suspend fun registrar(
@@ -27,60 +27,75 @@ class AuthRepository(private val preferences: UserPreferences) {
         fechaNacimiento: String,
         notificaciones: Boolean,
         password: String
-    ): Result<Usuario> {
-        val correo = email.trim().lowercase()
-        if (preferences.buscarCuenta(correo) != null) {
-            return Result.failure(Exception("Ya existe una cuenta registrada con este correo."))
-        }
-
-        val salt = PasswordHasher.generarSalt()
-        val hash = withContext(Dispatchers.Default) {
-            PasswordHasher.hash(password, salt)
-        }
-        val usuario = Usuario(
-            nombre = nombre.trim(),
-            email = correo,
-            telefono = telefono.trim(),
-            fechaNacimiento = fechaNacimiento.trim(),
-            notificaciones = notificaciones
-        )
-
-        preferences.guardarCuenta(
-            Cuenta(
-                usuario = usuario,
-                passwordHash = hash,
-                salt = salt
+    ): Result<Usuario> = runCatching {
+        val resp = api.register(
+            RegisterRequest(
+                nombre = nombre.trim(),
+                email = email.trim().lowercase(),
+                telefono = telefono.trim(),
+                fechaNacimiento = fechaNacimiento.trim(),
+                notificaciones = notificaciones,
+                password = password,
+                aceptaTerminos = true
             )
         )
+        if (!resp.isSuccessful) error(resp.errorBody()?.string() ?: "No se pudo crear la cuenta.")
+        val body = resp.body() ?: error("Respuesta vacía del servidor.")
+        tokenStore.saveAccessToken(body.accessToken)
+        tokenStore.saveRefreshToken(body.refreshToken)
+        val u = body.usuario
+        val usuario = Usuario(
+            nombre = u?.nombre.orEmpty(),
+            email = u?.email.orEmpty(),
+            telefono = u?.telefono.orEmpty(),
+            fechaNacimiento = u?.fechaNacimiento.orEmpty(),
+            notificaciones = u?.notificaciones ?: true
+        )
         preferences.guardarSesion(usuario.email)
-        return Result.success(usuario)
+        usuario
     }
 
-    suspend fun iniciarSesion(email: String, password: String): Result<Usuario> {
-        val cuenta = preferences.buscarCuenta(email)
-            ?: return Result.failure(Exception("No existe una cuenta con ese correo."))
-
-        val esValida = withContext(Dispatchers.Default) {
-            PasswordHasher.verificar(password, cuenta.salt, cuenta.passwordHash)
-        }
-
-        return if (esValida) {
-            preferences.guardarSesion(cuenta.usuario.email)
-            Result.success(cuenta.usuario)
-        } else {
-            Result.failure(Exception("La contraseña es incorrecta. Inténtalo nuevamente."))
-        }
+    suspend fun iniciarSesion(email: String, password: String): Result<Usuario> = runCatching {
+        val resp = api.login(LoginRequest(email.trim().lowercase(), password))
+        if (!resp.isSuccessful) error(resp.errorBody()?.string() ?: "Credenciales inválidas.")
+        val body = resp.body() ?: error("Respuesta vacía del servidor.")
+        tokenStore.saveAccessToken(body.accessToken)
+        tokenStore.saveRefreshToken(body.refreshToken)
+        val u = body.usuario
+        val usuario = Usuario(
+            nombre = u?.nombre.orEmpty(),
+            email = u?.email.orEmpty(),
+            telefono = u?.telefono.orEmpty(),
+            fechaNacimiento = u?.fechaNacimiento.orEmpty(),
+            notificaciones = u?.notificaciones ?: true
+        )
+        preferences.guardarSesion(usuario.email)
+        usuario
     }
 
     suspend fun cerrarSesion() {
+        tokenStore.clear()
         preferences.guardarSesion(null)
     }
 
     suspend fun obtenerUsuario(email: String): Usuario? {
-        return preferences.buscarCuenta(email)?.usuario
+        return try {
+            val resp = api.me()
+            if (resp.isSuccessful) {
+                val u = resp.body()
+                Usuario(
+                    nombre = u?.nombre.orEmpty(),
+                    email = u?.email.orEmpty(),
+                    telefono = u?.telefono.orEmpty(),
+                    fechaNacimiento = u?.fechaNacimiento.orEmpty(),
+                    notificaciones = u?.notificaciones ?: true
+                )
+            } else preferences.buscarCuenta(email)?.usuario
+        } catch (_: Exception) {
+            preferences.buscarCuenta(email)?.usuario
+        }
     }
 
     suspend fun guardarPortada(path: String?) = preferences.guardarPortada(path)
-
     suspend fun guardarAvatar(path: String?) = preferences.guardarAvatar(path)
 }
