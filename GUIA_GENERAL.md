@@ -15,6 +15,7 @@ Guía práctica para **levantar, usar, editar y entregar** el proyecto. Está pe
 | Usar la app como usuario final | `MANUAL_USUARIO.md` |
 | Entender el código archivo por archivo | `app-android/GUIA_CODIGO.md` |
 | Detalle de endpoints y microservicios | `backend/README.md` |
+| Probar rutas o asignar roles desde **Postman** | `backend/POSTMAN.md` + colección `backend/postman/Corpaliv.postman_collection.json` |
 | Arrancar el backend paso a paso | `backend/COMO_INICIAR.md` |
 
 ---
@@ -400,6 +401,8 @@ Un usuario **nunca elige su rol**: al registrarse desde la app (o con `POST /aut
 3. El cambio de rol **revoca los refresh tokens** de esa persona: debe cerrar sesión y volver a entrar para que el token traiga el rol nuevo. Su token de acceso anterior sigue válido hasta que expira (minutos).
 
 > Estos endpoints exigen `ADMIN`: `GET /auth/usuarios` y `PATCH /auth/usuarios/{id}/rol|activo`. Con otro rol devuelven `403`.
+
+> **Desde Postman:** importa `backend/postman/Corpaliv.postman_collection.json` y sigue `backend/POSTMAN.md` (sección 3). La carpeta **2. Usuarios y roles (ADMIN)** ya trae las tres peticiones y guarda el token automáticamente al hacer Login.
 
 Reglas que el backend protege solo:
 

@@ -192,6 +192,8 @@ Las contrasenas se definen en `.env` (`ADMIN_PASSWORD`, `GESTOR_PASSWORD`, `AUDI
 
 ## 9. Endpoints principales
 
+> Para probarlos con Postman (incluida la asignación de roles a usuarios) usa la colección `backend/postman/Corpaliv.postman_collection.json` y la guía `backend/POSTMAN.md`.
+
 ### Auth
 
 | Metodo | Ruta | Acceso |

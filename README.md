@@ -286,6 +286,7 @@ Verificación:
 
 - `GUIA_GENERAL.md`: cómo levantar, editar (iconos, inicio, contenidos, menús), compilar, firmar y entregar.
 - `MANUAL_USUARIO.md`: uso por rol, recuperación de contraseña y solución de problemas.
+- `backend/POSTMAN.md` y `backend/postman/Corpaliv.postman_collection.json`: todas las rutas de la API listas para Postman, incluida la asignación de roles.
 - `backend/README.md`: arquitectura, endpoints y ejemplos del backend.
 - `backend/COMO_INICIAR.md`: arranque paso a paso.
 - `app-android/README.md`: descripción de la app, pruebas y APK release.
