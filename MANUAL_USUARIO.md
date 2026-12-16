@@ -32,7 +32,17 @@ Solo se crean si el backend se inicia con `SEED_DEMO_DATA=true` y las contraseñ
 | `AUDITOR` | `auditor@corpaliv.cl` | `Auditor1234!` | Solo lectura: ve todas las solicitudes, pero no las modifica ni elimina. |
 | `ADMIN` | `admin@corpaliv.cl` | `Admin1234!` | Todo lo de `GESTOR` + eliminar solicitudes y administrar usuarios en el backend. |
 
-También puedes crear una cuenta nueva desde **Regístrate**; se crea con rol `USER`.
+También puedes crear una cuenta nueva desde **Regístrate**; se crea siempre con rol `USER`.
+
+#### ¿Necesito otro rol?
+
+La app **no** permite cambiarte el rol a ti mismo: es una decisión de administración. Si necesitas ser `GESTOR`, `AUDITOR` o `ADMIN`:
+
+1. Crea tu cuenta normalmente desde **Regístrate** (quedas como `USER`).
+2. Pide a un `ADMIN` que te asigne el rol. Él lo hace desde el backend indicando tu `id` (la explicación técnica y los comandos están en `GUIA_GENERAL.md`, sección 10.3).
+3. Cierra sesión y vuelve a entrar: el rol nuevo aparece en el menú lateral y en **Mi perfil**. Hasta que vuelvas a entrar, la app sigue mostrando el rol anterior.
+
+Un `ADMIN` tampoco puede quitarse su propio rol ni desactivar su cuenta, y siempre debe existir al menos un administrador activo.
 
 ---
 

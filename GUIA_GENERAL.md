@@ -335,22 +335,121 @@ La app solo oculta o muestra acciones; **el backend siempre valida**.
 
 ## 10. Roles y permisos
 
+### 10.1 Cuántos roles hay y qué puede hacer cada uno
+
+Hay **cuatro roles**, definidos en `backend/ms-auth/src/main/java/com/corpaliv/auth/model/Role.java`:
+
+| Rol | Para quién | En la app | En el backend |
+|---|---|---|---|
+| `USER` | Usuario final / donante | Navega, crea y ve **sus** solicitudes y donaciones, edita su perfil. | `POST`/`GET` de solicitudes y donaciones propias. |
+| `GESTOR` | Personal de vinculación | Todo lo de `USER` + **Gestión de solicitudes**: ve todas y cambia su estado. | `GET` de todas las solicitudes y `PATCH` de estado. |
+| `AUDITOR` | Supervisión / auditoría | Ve **todas** las solicitudes en modo lectura: sin botones de editar ni eliminar. | `GET` de solicitudes y donaciones; cualquier `PATCH`/`DELETE` devuelve `403`. |
+| `ADMIN` | Administración | Todo lo de `GESTOR` + eliminar solicitudes. | Además: administrar usuarios (`/auth/usuarios`) y contenidos (`/contenidos/admin/...`). |
+
+### 10.2 Cómo funciona un rol por dentro
+
+1. El rol se guarda en la base de datos de `ms-auth` (columna `rol` de la tabla de usuarios).
+2. Al iniciar sesión, `JwtService` lo incluye en el token como claim `roles`.
+3. El **gateway** y el `SecurityConfig` de **cada microservicio** aplican las reglas (`hasRole("ADMIN")`, etc.). Si el rol no alcanza, la respuesta es `403`, aunque la app intente la llamada.
+4. La app **solo oculta** botones y pantallas según el rol (`data/model/Roles.kt` y `AppNavegation.kt`). Nunca es la que autoriza.
+
+> Regla de oro: para cambiar un permiso de verdad hay que editar el backend. Cambiar solo la app no sirve: el gateway rechaza con `403`.
+
+Archivos que definen los permisos:
+
 | Dónde | Qué define |
 |---|---|
-| `backend/.../ms-auth/.../model/Role.java` | Roles válidos (`USER`, `GESTOR`, `AUDITOR`, `ADMIN`). |
-| `backend/api-gateway/...` y `SecurityConfig` de cada servicio | Rutas permitidas por rol. |
+| `backend/ms-auth/.../model/Role.java` | Roles válidos (`USER`, `GESTOR`, `AUDITOR`, `ADMIN`). |
+| `backend/api-gateway/.../SecurityConfig.java` | Rutas públicas, CORS y `REQUIRE_HTTPS`. |
+| `SecurityConfig.java` de cada microservicio | Qué rol puede cada método (`GET`, `PATCH`, `DELETE`...). |
 | `app-android/.../data/model/Roles.kt` | Etiquetas y helpers (`esStaff`, `esAuditor`). |
 | `AppNavegation.kt` | Muestra “Gestión de solicitudes” solo a staff. |
 | `ui/vinculacion/SolicitudesGestionScreen.kt` | Oculta editar/eliminar según rol. |
 
-Reglas actuales:
+### 10.3 Crear un usuario con un rol específico
 
-- `USER`: crea y ve sus solicitudes y donaciones.
-- `GESTOR`: ve todas las solicitudes y cambia estado.
-- `AUDITOR`: solo lectura de solicitudes y donaciones.
-- `ADMIN`: además elimina solicitudes y administra usuarios/contenidos.
+Un usuario **nunca elige su rol**: al registrarse desde la app (o con `POST /auth/register`) siempre queda como `USER`. Para darle otro rol hay dos caminos.
 
-Agregar un rol nuevo implica tocar backend (enum, reglas, tests) **y** app (`Roles.kt`, condicionales de UI). No basta con la app: el gateway rechaza con `403`.
+#### Opción A — Un ADMIN lo promueve por API (recomendado)
+
+1. La persona se registra desde la app con **Regístrate**. Queda como `USER`.
+2. Un `ADMIN` inicia sesión y ejecuta (PowerShell):
+
+   ```powershell
+   $login = Invoke-RestMethod -Method Post -Uri http://localhost:9090/auth/login `
+     -ContentType "application/json" `
+     -Body '{"email":"admin@corpaliv.cl","password":"Admin1234!"}'
+   $h = @{ Authorization = "Bearer $($login.accessToken)" }
+
+   # 1) Listar usuarios y anotar el "id"
+   Invoke-RestMethod -Uri http://localhost:9090/auth/usuarios -Headers $h |
+     Format-Table id, nombre, email, rol, activo
+
+   # 2) Cambiar el rol (USER, GESTOR, AUDITOR o ADMIN)
+   Invoke-RestMethod -Method Patch -Uri http://localhost:9090/auth/usuarios/5/rol `
+     -Headers $h -ContentType "application/json" -Body '{"rol":"GESTOR"}'
+   ```
+
+   Desactivar o reactivar una cuenta (útil en vez de borrarla):
+
+   ```powershell
+   Invoke-RestMethod -Method Patch -Uri http://localhost:9090/auth/usuarios/5/activo `
+     -Headers $h -ContentType "application/json" -Body '{"activo":false}'
+   ```
+
+3. El cambio de rol **revoca los refresh tokens** de esa persona: debe cerrar sesión y volver a entrar para que el token traiga el rol nuevo. Su token de acceso anterior sigue válido hasta que expira (minutos).
+
+> Estos endpoints exigen `ADMIN`: `GET /auth/usuarios` y `PATCH /auth/usuarios/{id}/rol|activo`. Con otro rol devuelven `403`.
+
+Reglas que el backend protege solo:
+
+- Un ADMIN **no puede quitarse su propio rol** de administrador.
+- Un ADMIN **no puede desactivar su propia cuenta**.
+- Siempre debe quedar **al menos un ADMIN activo**.
+
+#### Opción B — Usuarios demo desde el `.env` (solo desarrollo)
+
+`DemoSeeder` crea un usuario por rol al arrancar `ms-auth` si `SEED_DEMO_DATA=true`. Las contraseñas salen de `backend/.env`:
+
+```properties
+SEED_DEMO_DATA=true
+ADMIN_PASSWORD=Admin1234!
+GESTOR_PASSWORD=Gestor1234!
+AUDITOR_PASSWORD=Auditor1234!
+DEMO_USER_PASSWORD=Usuario1234!
+```
+
+| Rol | Correo fijo |
+|---|---|
+| `ADMIN` | `admin@corpaliv.cl` |
+| `GESTOR` | `gestor@corpaliv.cl` |
+| `AUDITOR` | `auditor@corpaliv.cl` |
+| `USER` | `usuario@corpaliv.cl` |
+
+Los correos se pueden cambiar en `backend/ms-auth/src/main/resources/application.yml` (`app.seed.admin-email`, `gestor-email`, `auditor-email`, `user-email`). Si una contraseña queda vacía, ese usuario no se crea. En producción deja `SEED_DEMO_DATA=false`.
+
+#### Opción C — Cambio directo en la base de datos (último recurso)
+
+Solo para emergencias en local, nunca en producción:
+
+```sql
+UPDATE usuarios SET rol = 'AUDITOR' WHERE email = 'persona@correo.cl';
+```
+
+El nombre exacto de la tabla está en la entidad `ms-auth/.../model/User.java`. Después de cambiarlo, la persona debe volver a iniciar sesión.
+
+### 10.4 Agregar un quinto rol
+
+Hay que tocar backend **y** app, en este orden:
+
+1. Agrega el valor en `Role.java` (`ms-auth`).
+2. Define sus permisos en el `SecurityConfig` del microservicio correspondiente y en el gateway si aplica.
+3. Ajusta `JwtSupport` / `JwtService` si el rol necesita una regla especial de visibilidad (como `canViewAll`).
+4. Agrega pruebas en `ms-auth` y en el servicio afectado (`src/test/java/...`).
+5. En la app: agrega la etiqueta en `data/model/Roles.kt` y los condicionales de UI (`esStaff`, `esAuditor`, menús de `AppNavegation.kt`).
+6. Verifica con `.\mvnw.cmd test` y `:app:testDebugUnitTest`.
+
+Si solo agregas el rol a la app, el gateway responderá `403`: la app no autoriza nada.
 
 ---
 
