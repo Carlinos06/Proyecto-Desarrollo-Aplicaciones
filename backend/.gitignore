@@ -1,0 +1,28 @@
+# Maven
+target/
+*.class
+
+# IDE
+.idea/
+*.iml
+.vscode/*.log
+*.code-workspace
+
+# Entorno y secretos
+.env
+*.env
+!.env.example
+
+# Logs y temporales
+*.log
+auth-test.log
+test-output.log
+*.tmp
+*.bak
+
+# SO
+.DS_Store
+Thumbs.db
+
+# Docker
+mysql-data/

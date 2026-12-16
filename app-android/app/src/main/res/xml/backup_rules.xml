@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Reglas de Auto Backup para Android 11 (API 30) o anterior.
+   No se respaldan credenciales ni imagenes personales del usuario:
+   - corpaliv_auth.xml: access token, refresh token y rol (SharedPreferences).
+   - DataStore: datos de sesion/preferencias (corpaliv_prefs.preferences_pb).
+   - imagenes/: fotos de portada y avatar guardadas en almacenamiento interno.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="corpaliv_auth.xml" />
+    <exclude domain="file" path="datastore/corpaliv_prefs.preferences_pb" />
+    <exclude domain="file" path="imagenes/" />
+</full-backup-content>

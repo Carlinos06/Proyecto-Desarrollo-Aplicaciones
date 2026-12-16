@@ -1,0 +1,63 @@
+server:
+  port: 9094
+  error:
+    include-message: never
+
+spring:
+  application:
+    name: ms-auth
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/bd_corpaliv_auth?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+app:
+  jwt:
+    issuer: ${JWT_ISSUER:corpaliv-ms-auth}
+    audience: ${JWT_AUDIENCE:corpaliv-app}
+    access-token-minutes: ${JWT_ACCESS_MINUTES:15}
+    refresh-token-days: ${JWT_REFRESH_DAYS:7}
+  security:
+    jwks-uri: ${JWKS_URI:http://localhost:9094/.well-known/jwks.json}
+  auth:
+    password-reset:
+      token-minutes: ${PASSWORD_RESET_MINUTES:30}
+      # Solo para demo/pruebas: devuelve el token en la respuesta HTTP.
+      expose-token: ${EXPOSE_RESET_TOKEN:false}
+  seed:
+    # Deshabilitado por defecto: activar solo en demo local con SEED_DEMO_DATA=true.
+    enabled: ${SEED_DEMO_DATA:false}
+    admin-email: ${ADMIN_EMAIL:admin@corpaliv.cl}
+    admin-password: ${ADMIN_PASSWORD:}
+    gestor-email: ${GESTOR_EMAIL:gestor@corpaliv.cl}
+    auditor-email: ${AUDITOR_EMAIL:auditor@corpaliv.cl}
+    auditor-password: ${AUDITOR_PASSWORD:}
+    gestor-password: ${GESTOR_PASSWORD:}
+    user-email: ${DEMO_USER_EMAIL:usuario@corpaliv.cl}
+    user-password: ${DEMO_USER_PASSWORD:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  level:
+    org.springframework.security: INFO
+    org.hibernate.SQL: WARN

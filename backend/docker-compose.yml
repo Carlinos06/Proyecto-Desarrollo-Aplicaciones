@@ -1,0 +1,190 @@
+name: corpaliv
+
+x-comun: &comun
+  restart: unless-stopped
+  networks:
+    - corpaliv-net
+
+x-jwt: &jwt
+  JWT_ISSUER: ${JWT_ISSUER:-corpaliv-ms-auth}
+  JWT_AUDIENCE: ${JWT_AUDIENCE:-corpaliv-app}
+
+services:
+  mysql:
+    image: mysql:8.4
+    <<: *comun
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Define MYSQL_ROOT_PASSWORD en .env}
+      MYSQL_ROOT_HOST: "%"
+    ports:
+      - "${MYSQL_PORT:-3307}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  ms-auth:
+    build:
+      context: .
+      args:
+        MODULE: ms-auth
+        PORT: 9094
+    <<: *comun
+    environment:
+      <<: *jwt
+      DB_URL: jdbc:mysql://mysql:3306/bd_corpaliv_auth?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Define MYSQL_ROOT_PASSWORD en .env}
+      JWKS_URI: http://ms-auth:9094/.well-known/jwks.json
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+      EXPOSE_RESET_TOKEN: ${EXPOSE_RESET_TOKEN:-false}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@corpaliv.cl}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      GESTOR_EMAIL: ${GESTOR_EMAIL:-gestor@corpaliv.cl}
+      GESTOR_PASSWORD: ${GESTOR_PASSWORD:-}
+      AUDITOR_EMAIL: ${AUDITOR_EMAIL:-auditor@corpaliv.cl}
+      AUDITOR_PASSWORD: ${AUDITOR_PASSWORD:-}
+      DEMO_USER_EMAIL: ${DEMO_USER_EMAIL:-usuario@corpaliv.cl}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-}
+    ports:
+      - "9094:9094"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9094/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  ms-contenidos:
+    build:
+      context: .
+      args:
+        MODULE: ms-contenidos
+        PORT: 9091
+    <<: *comun
+    environment:
+      <<: *jwt
+      DB_URL: jdbc:mysql://mysql:3306/bd_corpaliv_contenidos?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Define MYSQL_ROOT_PASSWORD en .env}
+      JWKS_URI: http://ms-auth:9094/.well-known/jwks.json
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+    ports:
+      - "9091:9091"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ms-auth:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9091/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  ms-vinculacion:
+    build:
+      context: .
+      args:
+        MODULE: ms-vinculacion
+        PORT: 9092
+    <<: *comun
+    environment:
+      <<: *jwt
+      DB_URL: jdbc:mysql://mysql:3306/bd_corpaliv_vinculacion?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Define MYSQL_ROOT_PASSWORD en .env}
+      JWKS_URI: http://ms-auth:9094/.well-known/jwks.json
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+    ports:
+      - "9092:9092"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ms-auth:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9092/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  ms-donaciones:
+    build:
+      context: .
+      args:
+        MODULE: ms-donaciones
+        PORT: 9093
+    <<: *comun
+    environment:
+      <<: *jwt
+      DB_URL: jdbc:mysql://mysql:3306/bd_corpaliv_donaciones?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Define MYSQL_ROOT_PASSWORD en .env}
+      JWKS_URI: http://ms-auth:9094/.well-known/jwks.json
+      DONACIONES_WEBHOOK_SECRET: ${DONACIONES_WEBHOOK_SECRET:?Define DONACIONES_WEBHOOK_SECRET en .env}
+      CHECKOUT_BASE_URL: ${CHECKOUT_BASE_URL:-https://sandbox.corpaliv.cl/checkout/}
+    ports:
+      - "9093:9093"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ms-auth:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9093/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  api-gateway:
+    build:
+      context: .
+      args:
+        MODULE: api-gateway
+        PORT: 9090
+    <<: *comun
+    environment:
+      <<: *jwt
+      AUTH_URI: http://ms-auth:9094
+      CONTENIDOS_URI: http://ms-contenidos:9091
+      VINCULACION_URI: http://ms-vinculacion:9092
+      DONACIONES_URI: http://ms-donaciones:9093
+      JWKS_URI: http://ms-auth:9094/.well-known/jwks.json
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      REQUIRE_HTTPS: ${REQUIRE_HTTPS:-false}
+    ports:
+      - "9090:9090"
+    depends_on:
+      ms-auth:
+        condition: service_healthy
+      ms-contenidos:
+        condition: service_healthy
+      ms-vinculacion:
+        condition: service_healthy
+      ms-donaciones:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9090/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+volumes:
+  mysql-data:
+
+networks:
+  corpaliv-net:
+    driver: bridge
