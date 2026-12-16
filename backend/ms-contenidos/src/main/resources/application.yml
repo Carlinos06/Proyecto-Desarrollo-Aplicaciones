@@ -1,0 +1,47 @@
+server:
+  port: 9091
+  error:
+    include-message: never
+
+spring:
+  application:
+    name: ms-contenidos
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/bd_corpaliv_contenidos?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+app:
+  jwt:
+    issuer: ${JWT_ISSUER:corpaliv-ms-auth}
+    audience: ${JWT_AUDIENCE:corpaliv-app}
+  security:
+    jwks-uri: ${JWKS_URI:http://localhost:9094/.well-known/jwks.json}
+  seed:
+    enabled: ${SEED_DEMO_DATA:false}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  level:
+    org.springframework.security: INFO
+    org.hibernate.SQL: WARN

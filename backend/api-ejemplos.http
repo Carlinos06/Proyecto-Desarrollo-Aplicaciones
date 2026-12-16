@@ -1,0 +1,78 @@
+@gateway = http://localhost:9090
+
+### Health del gateway
+GET {{gateway}}/actuator/health
+
+### Contenido publico
+GET {{gateway}}/contenidos/public/inicio
+
+### Login admin
+# @name loginAdmin
+POST {{gateway}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@corpaliv.cl",
+  "password": "Admin1234!"
+}
+
+### Perfil admin
+GET {{gateway}}/auth/me
+Authorization: Bearer {{loginAdmin.response.body.$.accessToken}}
+
+### Listar usuarios (ADMIN)
+GET {{gateway}}/auth/usuarios
+Authorization: Bearer {{loginAdmin.response.body.$.accessToken}}
+
+### Login usuario
+# @name loginUser
+POST {{gateway}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "usuario@corpaliv.cl",
+  "password": "Usuario1234!"
+}
+
+### Mis datos
+GET {{gateway}}/auth/me
+Authorization: Bearer {{loginUser.response.body.$.accessToken}}
+
+### Crear solicitud de vinculacion
+POST {{gateway}}/vinculaciones/solicitudes
+Authorization: Bearer {{loginUser.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "nombreContacto": "Maria Demo",
+  "organizacion": "Empresa Demo",
+  "email": "maria@example.com",
+  "telefono": "912345678",
+  "tipoColaboracionId": 1,
+  "mensaje": "Quiero colaborar con un voluntariado.",
+  "aceptaPrivacidad": true
+}
+
+### Mis solicitudes
+GET {{gateway}}/vinculaciones/solicitudes/mis
+Authorization: Bearer {{loginUser.response.body.$.accessToken}}
+
+### Crear donacion
+# @name crearDonacion
+POST {{gateway}}/donaciones
+Authorization: Bearer {{loginUser.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "nombreDonante": "Donante Demo",
+  "email": "donante@example.com",
+  "rut": "11111111-1",
+  "monto": 10000,
+  "medioPago": "TRANSBANK",
+  "mensaje": "Aporte de prueba",
+  "aceptaTerminos": true
+}
+
+### Simular pago (ADMIN)
+POST {{gateway}}/donaciones/{{crearDonacion.response.body.$.id}}/simular-pago
+Authorization: Bearer {{loginAdmin.response.body.$.accessToken}}
